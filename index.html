@@ -8,9 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="ASCEND" />
   <meta name="theme-color" content="#050507" />
   <link rel="manifest" href="./manifest.json" />
-  <!-- iOS reads a PNG here. Run "Generate Icons" in Vault, drop the PNGs next to this file. -->
   <link rel="apple-touch-icon" href="./icon-180.png" />
-  <title>ASCEND v2.2 — Progressive Overload, Recomp &amp; Rank HUD</title>
+  <title>ASCEND v2.3 — Progressive Overload, Recomp &amp; Rank HUD</title>
   <style>
     :root {
       --bg: #050507;
@@ -476,7 +475,7 @@
     'MAG Neutral Lat Pulldown': ['Wide-Grip Lat Pulldown', 'Single-Arm Cable Pulldown', 'Assisted Pull-Up Machine'],
     'Chest-Supported Low Row': ['Seated Cable Row', 'T-Bar Row', 'Single-Arm Dumbbell Row'],
     'Dips': ['Decline Chest Press', 'Cable Tricep Pushdown', 'Overhead Cable Extension'],
-    'Lateral Raises': ['Cable Lateral Raise', 'Machine Lateral Raise', 'Lean-Away DB Lateral'],
+    'Lateral Raises': ['Machine Lateral Raise', 'Cable Lateral Raise', 'Lean-Away DB Lateral'],
     'Leg Press': ['Hack Squat', 'Pendulum Squat', 'Smith Machine Squat'],
     'Seated Leg Curl': ['Lying Leg Curl', 'Romanian Deadlift', 'Nordic Hamstring Curl'],
     'Bulgarian Split Squat': ['Walking Lunges', 'Single-Leg Press', 'Step-Ups'],
@@ -497,6 +496,87 @@
     glutes_hams: { label: 'Glutes / Hamstrings',view: 'back',  benchmark: 120 },
     calves:      { label: 'Calves',             view: 'back',  benchmark: 110 }
   };
+
+  // Per-exercise benchmarks: e1RM in kg at 75kg BW.
+  // For dumbbells, benchmark is per-hand. For machine/cable, it's the stack number
+  // as typically labelled (assumes common 2:1 pulley on isolation machines).
+  const EXERCISE_META = {
+    // Chest
+    'incline chest press':        { implement: 'machine', benchmark: 90 },
+    'flat machine chest press':   { implement: 'machine', benchmark: 100 },
+    'smith incline bench':        { implement: 'barbell', benchmark: 85 },
+    'decline chest press':        { implement: 'machine', benchmark: 95 },
+    'incline dumbbell press':     { implement: 'dumbbell', benchmark: 38 },
+    'dips':                       { implement: 'bodyweight', benchmark: 125 },
+    // Lats / back
+    'mag neutral lat pulldown':   { implement: 'machine', benchmark: 90 },
+    'wide-grip lat pulldown':     { implement: 'machine', benchmark: 90 },
+    'single-arm cable pulldown':  { implement: 'cable', benchmark: 42 },
+    'assisted pull-up machine':   { implement: 'machine', benchmark: 35 },
+    'shoulder-width pull-ups':    { implement: 'bodyweight', benchmark: 115 },
+    'neutral-grip pull-ups':      { implement: 'bodyweight', benchmark: 115 },
+    'weighted chin-ups':          { implement: 'bodyweight', benchmark: 120 },
+    'chest-supported low row':    { implement: 'machine', benchmark: 95 },
+    'seated cable row':           { implement: 'cable', benchmark: 95 },
+    't-bar row':                  { implement: 'barbell', benchmark: 90 },
+    'single-arm dumbbell row':    { implement: 'dumbbell', benchmark: 45 },
+    // Delts
+    'lateral raises':             { implement: 'dumbbell', benchmark: 21 },
+    'machine lateral raise':      { implement: 'machine', benchmark: 40 },
+    'cable lateral raise':        { implement: 'cable', benchmark: 15 },
+    'lean-away db lateral':       { implement: 'dumbbell', benchmark: 21 },
+    'overhead press':             { implement: 'barbell', benchmark: 70 },
+    'shoulder press':             { implement: 'machine', benchmark: 65 },
+    // Biceps / triceps
+    'hammer curls':               { implement: 'dumbbell', benchmark: 22 },
+    'curl machine':               { implement: 'machine', benchmark: 50 },
+    'tricep pushdown':            { implement: 'cable', benchmark: 45 },
+    'cable tricep pushdown':      { implement: 'cable', benchmark: 45 },
+    'overhead cable extension':   { implement: 'cable', benchmark: 40 },
+    // Quads
+    'leg press':                  { implement: 'machine', benchmark: 280 },
+    'hack squat':                 { implement: 'machine', benchmark: 180 },
+    'pendulum squat':             { implement: 'machine', benchmark: 180 },
+    'smith machine squat':        { implement: 'barbell', benchmark: 165 },
+    'leg extension':              { implement: 'machine', benchmark: 100 },
+    'bulgarian split squat':      { implement: 'dumbbell', benchmark: 38 },
+    'walking lunges':             { implement: 'dumbbell', benchmark: 38 },
+    'single-leg press':           { implement: 'machine', benchmark: 145 },
+    'step-ups':                   { implement: 'dumbbell', benchmark: 33 },
+    'sissy squat':                { implement: 'bodyweight', benchmark: 100 },
+    'goblet squat':               { implement: 'dumbbell', benchmark: 50 },
+    // Glutes / hams
+    'seated leg curl':            { implement: 'machine', benchmark: 72 },
+    'lying leg curl':             { implement: 'machine', benchmark: 68 },
+    'romanian deadlift':          { implement: 'barbell', benchmark: 110 },
+    'nordic hamstring curl':      { implement: 'bodyweight', benchmark: 100 },
+    // Calves / abs / lower back
+    'standing calf raise':        { implement: 'machine', benchmark: 145 },
+    'ab crunch machine':          { implement: 'machine', benchmark: 85 },
+    'lower back extension':       { implement: 'machine', benchmark: 110 }
+  };
+
+  function inferImplement(ex) {
+    if (ex.implement) return ex.implement;
+    const meta = EXERCISE_META[(ex.name || '').toLowerCase()];
+    if (meta && meta.implement) return meta.implement;
+    const n = (ex.name || '').toLowerCase();
+    if (n.includes('machine')) return 'machine';
+    if (n.includes('cable'))   return 'cable';
+    if (n.includes('dumbbell') || n.includes('db')) return 'dumbbell';
+    if (n.includes('barbell') || n.includes('smith')) return 'barbell';
+    if (ex.bw) return 'bodyweight';
+    return 'machine';
+  }
+
+  function getExerciseBenchmark(ex) {
+    if (ex.benchmark) return ex.benchmark;
+    const meta = EXERCISE_META[(ex.name || '').toLowerCase()];
+    if (meta && meta.benchmark) return meta.benchmark;
+    const m = (ex.muscles || [])[0];
+    const mb = MUSCLE_META[m]?.benchmark || 100;
+    return Math.round(mb * 0.9);
+  }
 
   const SPLIT_LIBRARY = [
     {
@@ -713,6 +793,11 @@
     try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch {}
   }
 
+  function getActiveSwap(spId, exId) {
+    const all = loadDraft();
+    return all[spId]?.swaps?.[exId] || null;
+  }
+
   /*************************************************************************
    * 3. HELPERS
    *************************************************************************/
@@ -792,8 +877,9 @@
   function getExHistory(exName) {
     const out = [];
     const sorted = [...state.sessions].sort((a,b) => (a.ts||0) - (b.ts||0));
+    const target = (exName || '').toLowerCase();
     for (const s of sorted) {
-      const ex = (s.exercises || []).find(e => (e.origName || e.name).toLowerCase() === exName.toLowerCase());
+      const ex = (s.exercises || []).find(e => (e.name || e.origName || '').toLowerCase() === target);
       if (ex && ex.sets && ex.sets.length) {
         out.push({ date: s.date, bwUsed: ex.bwUsed || getLatestBW(), bw: !!ex.bw, sets: ex.sets });
       }
@@ -801,8 +887,9 @@
     return out;
   }
 
-  function evaluateExercise(ex) {
-    const hist = getExHistory(ex.name);
+  function evaluateExercise(ex, overrideName) {
+    const exName = overrideName || ex.name;
+    const hist = getExHistory(exName);
     if (!hist.length) {
       return {
         status: 'baseline', label: 'BASELINE', badgeClass: 'badge-muted',
@@ -859,7 +946,7 @@
   }
 
   /*************************************************************************
-   * 5. RANK ENGINE (split defs + session history)
+   * 5. RANK ENGINE
    *************************************************************************/
   function getTierForScore(score) {
     const s = Math.max(0, Math.min(1000, Math.round(score)));
@@ -879,8 +966,8 @@
       defs[ex.name.toLowerCase()] = ex;
     }));
     state.sessions.forEach(s => s.exercises.forEach(ex => {
-      const key = (ex.origName || ex.name).toLowerCase();
-      if (!defs[key]) defs[key] = { name: ex.origName || ex.name, bw: !!ex.bw, muscles: [] };
+      const key = (ex.name || ex.origName || '').toLowerCase();
+      if (!defs[key]) defs[key] = { name: ex.name || ex.origName, bw: !!ex.bw, muscles: [] };
     }));
     return defs;
   }
@@ -902,6 +989,9 @@
       const lastTopW = Math.max(...latest.sets.map(s => parseFloat(s.w) || 0));
       const lastEff = ex.bw ? Math.round((latest.bwUsed + lastTopW) * 10) / 10 : lastTopW;
 
+      const bench = getExerciseBenchmark(ex);
+      const impl = inferImplement(ex);
+
       ex.muscles.forEach(m => {
         if (!map[m]) return;
         let sc = 0;
@@ -909,11 +999,14 @@
           const pctGain = ((best1RM - first1RM) / first1RM) * 100;
           sc = Math.min(1000, Math.max(150, Math.round(420 + pctGain * 14)));
         } else {
-          const bench = (MUSCLE_META[m].benchmark || 100) * (bw / 75);
-          sc = Math.min(1000, Math.round((best1RM / bench) * 780));
+          const bwScaled = bench * (bw / 75);
+          sc = Math.min(1000, Math.round((best1RM / bwScaled) * 780));
         }
         map[m].scores.push(sc);
-        map[m].lifts.push({ name: ex.name, e1rm: best1RM, bw: ex.bw, lastTopW, lastEff, score: sc });
+        map[m].lifts.push({
+          name: ex.name, e1rm: best1RM, bw: ex.bw,
+          lastTopW, lastEff, score: sc, implement: impl, benchmark: bench
+        });
       });
     });
 
@@ -921,19 +1014,23 @@
     let sum = 0, count = 0;
     Object.entries(MUSCLE_META).forEach(([k, meta]) => {
       const arr = map[k].scores;
+      const liftCount = map[k].lifts.length;
       const score = arr.length ? Math.round(arr.reduce((a,b) => a+b, 0) / arr.length) : 0;
       const tier = getTierForScore(score);
-      result[k] = { key: k, ...meta, score, tier, lifts: map[k].lifts };
+      const provisional = liftCount < 2;
+      result[k] = { key: k, ...meta, score, tier, lifts: map[k].lifts, provisional, liftCount };
       if (arr.length) { sum += score; count++; }
     });
 
     const overallScore = count ? Math.round(sum / count) : 0;
     const overallTier = getTierForScore(overallScore);
-    return { muscles: result, overallScore, overallTier };
+    const solidMuscles = Object.values(result).filter(m => m.score > 0 && !m.provisional).length;
+    const overallProvisional = solidMuscles < 2;
+    return { muscles: result, overallScore, overallTier, overallProvisional, solidMuscles };
   }
 
   /*************************************************************************
-   * 6. AUDIO (single context, iOS-safe resume)
+   * 6. AUDIO
    *************************************************************************/
   let audioCtx = null;
 
@@ -1081,7 +1178,7 @@
   });
 
   /*************************************************************************
-   * 8. REST TIMER (drift-proof)
+   * 8. REST TIMER
    *************************************************************************/
   function startRestTimer(sec) {
     restRemaining = sec;
@@ -1148,8 +1245,6 @@
   function launchClockShortcut() {
     const sec = Math.max(5, restRemaining || 90);
     const name = encodeURIComponent((state.settings.shortcutName || 'AscendRest').trim());
-    // NOTE: iOS PWAs cannot create Live Activities. This opens a Shortcut you build
-    // yourself that starts a Clock timer (which then shows in the Dynamic Island).
     try {
       window.location.href = `shortcuts://run-shortcut?name=${name}&input=text&text=${sec}`;
     } catch {
@@ -1169,7 +1264,7 @@
     syncStatus = 'syncing'; updateTopHUD();
     const backupObj = { ...state, settings: { ...state.settings, githubToken: '', geminiKey: '' } };
     const body = {
-      description: 'ASCEND v2.2 Cloud Backup',
+      description: 'ASCEND v2.3 Cloud Backup',
       public: false,
       files: { 'ascend-backup.json': { content: JSON.stringify(backupObj, null, 2) } }
     };
@@ -1244,19 +1339,22 @@
    *************************************************************************/
   function buildLocalTacticalBriefing() {
     const nextSp = state.splits[state.nextSplitIndex % state.splits.length] || state.splits[0];
-    const evals = nextSp.exercises.map(ex => ({ ex, ev: evaluateExercise(ex) }));
+    const evals = nextSp.exercises.map(ex => {
+      const swapName = getActiveSwap(nextSp.id, ex.id);
+      return { ex, swapName, ev: evaluateExercise(ex, swapName) };
+    });
     const lvls = evals.filter(x => x.ev.status === 'level_up');
     const plats = evals.filter(x => x.ev.status === 'plateau');
     const roll = getRolling7DayBW();
     const lines = [];
     lines.push(`• **Target Split:** ${nextSp.name} (${nextSp.exercises.length} lifts).`);
     if (lvls.length) {
-      lines.push(`• **LEVEL UP ORDERS:** Push weight up on ${lvls.map(x => `${x.ex.name} (${x.ev.bw ? '+' : ''}${fmtNum(x.ev.recW)} kg)`).join(', ')}.`);
+      lines.push(`• **LEVEL UP ORDERS:** Push weight up on ${lvls.map(x => `${x.swapName || x.ex.name} (${x.ev.bw ? '+' : ''}${fmtNum(x.ev.recW)} kg)`).join(', ')}.`);
     } else {
       lines.push(`• **REP PUSH:** Beat last session's weakest set by +1 clean rep across ${nextSp.name}.`);
     }
     if (plats.length) {
-      lines.push(`• **PLATEAU FIX:** ${plats[0].ex.name} stalled — add 30s rest or micro-load +1.25 kg today.`);
+      lines.push(`• **PLATEAU FIX:** ${plats[0].swapName || plats[0].ex.name} stalled — add 30s rest or micro-load +1.25 kg today.`);
     }
     if (roll.avg) {
       const dTxt = roll.delta !== null ? ` (${roll.delta > 0 ? '+' : ''}${roll.delta} kg vs prior 7d)` : '';
@@ -1295,8 +1393,9 @@
     const roll = getRolling7DayBW();
     const ctx = `Next: ${nextSp.name}. 7d BW: ${roll.avg || 'N/A'} kg. Lifts:\n` +
       nextSp.exercises.map(ex => {
-        const ev = evaluateExercise(ex);
-        return `- ${ex.name}: [${ev.label}] ${ev.lastText} -> ${ev.text}`;
+        const swapName = getActiveSwap(nextSp.id, ex.id);
+        const ev = evaluateExercise(ex, swapName);
+        return `- ${swapName || ex.name}: [${ev.label}] ${ev.lastText} -> ${ev.text}`;
       }).join('\n');
     try {
       const reply = await callGeminiAPI(
@@ -1396,7 +1495,10 @@
     const wk = getThisWeekSessions();
     const goal = state.settings.weeklyGoal || 4;
     const nextSp = state.splits[state.nextSplitIndex % state.splits.length] || state.splits[0];
-    const evals = nextSp.exercises.map(ex => evaluateExercise(ex));
+    const evals = nextSp.exercises.map(ex => {
+      const swapName = getActiveSwap(nextSp.id, ex.id);
+      return evaluateExercise(ex, swapName);
+    });
     const nLvl = evals.filter(x => x.status === 'level_up').length;
     const nBeat = evals.filter(x => x.status === 'beat').length;
     const nPlat = evals.filter(x => x.status === 'plateau').length;
@@ -1521,7 +1623,7 @@
               <button class="btn btn-ghost btn-xs" onclick="dismissInstallHint()">Dismiss</button>
             </div>
             <div style="font-size:12px;color:#cbd5e1;line-height:1.5">
-              Tap <strong style="color:#22d3ee">Share → Add to Home Screen</strong> in Safari. Run "Generate Icons" in Vault first so the home-screen icon isn't a screenshot.
+              Tap <strong style="color:#22d3ee">Share → Add to Home Screen</strong> in Safari.
             </div>
           </section>
         ` : ''}
@@ -1598,7 +1700,8 @@
     let changed = false;
     sp.exercises.forEach(ex => {
       if (!all[sp.id].sets[ex.id]) {
-        const ev = evaluateExercise(ex);
+        const swapName = all[sp.id].swaps[ex.id] || ex.name;
+        const ev = evaluateExercise(ex, swapName);
         all[sp.id].sets[ex.id] = Array.from({ length: ex.sets }, () => ({
           w: ev.recW !== '' ? Number(ev.recW) : 0,
           r: ev.recR || ex.minReps,
@@ -1644,8 +1747,8 @@
         ` : ''}
 
         ${sp.exercises.map(ex => {
-          const ev = evaluateExercise(ex);
           const swappedName = draft.swaps?.[ex.id] || null;
+          const ev = evaluateExercise(ex, swappedName);
           const rows = draft.sets[ex.id] || [];
           const stepW = ex.inc || 2.5;
           return `
@@ -1662,7 +1765,10 @@
                   </div>
                 </div>
                 ${editSplitMode ? `
-                  <button class="btn btn-danger btn-xs" onclick="deleteSplitEx('${sp.id}','${ex.id}')">Del</button>
+                  <div class="row gap-4">
+                    <button class="btn btn-ghost btn-xs" onclick="openEditExModal('${sp.id}','${ex.id}')">Edit</button>
+                    <button class="btn btn-danger btn-xs" onclick="deleteSplitEx('${sp.id}','${ex.id}')">Del</button>
+                  </div>
                 ` : `
                   <button class="btn btn-ghost btn-xs" onclick="openSwapModal('${sp.id}','${ex.id}')">⇄ Swap</button>
                 `}
@@ -1791,8 +1897,23 @@
     const all = loadDraft();
     if (!all[spId]) all[spId] = { swaps: {}, sets: {} };
     if (!all[spId].swaps) all[spId].swaps = {};
+    if (!all[spId].sets) all[spId].sets = {};
     if (name) all[spId].swaps[exId] = name;
     else delete all[spId].swaps[exId];
+
+    const sp = state.splits.find(s => s.id === spId);
+    const ex = sp?.exercises.find(e => e.id === exId);
+    if (ex) {
+      const newName = name || ex.name;
+      const ev = evaluateExercise(ex, newName);
+      const count = all[spId].sets[exId]?.length || ex.sets;
+      all[spId].sets[exId] = Array.from({ length: count }, () => ({
+        w: ev.recW !== '' ? Number(ev.recW) : 0,
+        r: ev.recR || ex.minReps,
+        rir: 'hard',
+        done: false
+      }));
+    }
     saveDraft(all); closeModal(); render();
   }
 
@@ -1812,6 +1933,14 @@
           <input id="aex-min" class="input" type="number" inputmode="numeric" value="8" placeholder="Min" />
           <input id="aex-max" class="input" type="number" inputmode="numeric" value="12" placeholder="Max" />
         </div>
+        <select id="aex-implement" class="input">
+          <option value="machine">Machine</option>
+          <option value="dumbbell">Dumbbell (per-hand)</option>
+          <option value="barbell">Barbell</option>
+          <option value="cable">Cable</option>
+          <option value="bodyweight">Bodyweight+</option>
+        </select>
+        <input id="aex-benchmark" class="input" type="number" inputmode="decimal" placeholder="Benchmark e1RM @ 75kg BW (optional)" />
         <label class="row gap-8" style="font-size:12px;color:var(--muted)">
           <input id="aex-bw" type="checkbox" /> Bodyweight+ (Pull-Ups / Dips)
         </label>
@@ -1827,15 +1956,20 @@
     e.preventDefault();
     const sp = state.splits.find(s => s.id === spId);
     if (!sp) return;
+    const name = document.getElementById('aex-name').value.trim();
+    const benchVal = document.getElementById('aex-benchmark').value.trim();
+    const meta = EXERCISE_META[name.toLowerCase()] || {};
     sp.exercises.push({
       id: 'ex_' + Date.now(),
-      name: document.getElementById('aex-name').value.trim(),
+      name,
       sets: parseInt(document.getElementById('aex-sets').value, 10) || 3,
       minReps: parseInt(document.getElementById('aex-min').value, 10) || 8,
       maxReps: parseInt(document.getElementById('aex-max').value, 10) || 12,
       inc: 2.5,
       bw: document.getElementById('aex-bw').checked,
-      muscles: ['chest']
+      muscles: ['chest'],
+      implement: document.getElementById('aex-implement').value || meta.implement || 'machine',
+      benchmark: benchVal ? parseFloat(benchVal) : (meta.benchmark || undefined)
     });
     saveState(); closeModal(); render();
   }
@@ -1845,6 +1979,55 @@
     if (!sp) return;
     sp.exercises = sp.exercises.filter(x => x.id !== exId);
     saveState(); render();
+  }
+
+  function openEditExModal(spId, exId) {
+    const sp = state.splits.find(s => s.id === spId);
+    const ex = sp?.exercises.find(e => e.id === exId);
+    if (!ex) return;
+    const meta = EXERCISE_META[ex.name.toLowerCase()] || {};
+    const curImpl = ex.implement || meta.implement || inferImplement(ex);
+    const curBench = ex.benchmark || meta.benchmark || getExerciseBenchmark(ex);
+    openModal(`
+      <div style="font-size:16px;font-weight:900;margin-bottom:10px">Edit ${esc(ex.name)}</div>
+      <form onsubmit="submitEditEx(event,'${spId}','${exId}')" class="col gap-10">
+        <input id="eex-name" class="input" required value="${esc(ex.name)}" />
+        <div class="grid-3">
+          <input id="eex-sets" class="input" type="number" inputmode="numeric" value="${ex.sets}" />
+          <input id="eex-min" class="input" type="number" inputmode="numeric" value="${ex.minReps}" />
+          <input id="eex-max" class="input" type="number" inputmode="numeric" value="${ex.maxReps}" />
+        </div>
+        <select id="eex-implement" class="input">
+          ${['machine','dumbbell','barbell','cable','bodyweight'].map(i =>
+            `<option value="${i}" ${curImpl===i?'selected':''}>${i}</option>`
+          ).join('')}
+        </select>
+        <input id="eex-benchmark" class="input" type="number" inputmode="decimal" placeholder="Benchmark e1RM @ 75kg BW" value="${curBench || ''}" />
+        <label class="row gap-8" style="font-size:12px;color:var(--muted)">
+          <input id="eex-bw" type="checkbox" ${ex.bw?'checked':''} /> Bodyweight+
+        </label>
+        <div class="grid-2">
+          <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn btn-emerald">Save</button>
+        </div>
+      </form>
+    `);
+  }
+
+  function submitEditEx(e, spId, exId) {
+    e.preventDefault();
+    const sp = state.splits.find(s => s.id === spId);
+    const ex = sp?.exercises.find(x => x.id === exId);
+    if (!ex) return;
+    ex.name = document.getElementById('eex-name').value.trim();
+    ex.sets = parseInt(document.getElementById('eex-sets').value, 10) || ex.sets;
+    ex.minReps = parseInt(document.getElementById('eex-min').value, 10) || ex.minReps;
+    ex.maxReps = parseInt(document.getElementById('eex-max').value, 10) || ex.maxReps;
+    ex.implement = document.getElementById('eex-implement').value;
+    const b = document.getElementById('eex-benchmark').value.trim();
+    ex.benchmark = b ? parseFloat(b) : undefined;
+    ex.bw = document.getElementById('eex-bw').checked;
+    saveState(); closeModal(); render();
   }
 
   function finishWorkout(spId, force = false) {
@@ -1870,7 +2053,6 @@
           <div style="font-size:16px;font-weight:900">No sets checked off</div>
           <div style="font-size:12px;color:var(--muted);line-height:1.5">
             You have ${prefilled} prefilled set${prefilled>1?'s':''} but haven't marked any as done.
-            Log everything anyway, or go back and check off the sets you actually completed?
           </div>
           <div class="grid-2">
             <button class="btn btn-ghost" onclick="closeModal()">Go Back</button>
@@ -1885,19 +2067,20 @@
     let prsHit = 0, totalVol = 0;
 
     sp.exercises.forEach(ex => {
+      const loggedName = draft.swaps?.[ex.id] || ex.name;
       const rows = draft.sets?.[ex.id] || [];
       const valid = rows.filter(r => (force ? (r.r > 0 && (r.w > 0 || ex.bw)) : (r.done && r.r > 0)));
       if (!valid.length) return;
       const clean = valid.map(r => ({ w: parseFloat(r.w) || 0, r: parseInt(r.r, 10) || 0, rir: r.rir || 'hard' }));
       clean.forEach(s => { totalVol += ((ex.bw ? bw : 0) + s.w) * s.r; });
 
-      const hist = getExHistory(ex.name);
+      const hist = getExHistory(loggedName);
       const prevBest = hist.reduce((m, h) => Math.max(m, ...h.sets.map(s => calcE1RM((ex.bw ? h.bwUsed : 0) + s.w, s.r))), 0);
       const curBest = Math.max(...clean.map(s => calcE1RM((ex.bw ? bw : 0) + s.w, s.r)));
       if (hist.length && curBest > prevBest) prsHit++;
 
       logged.push({
-        name: draft.swaps?.[ex.id] || ex.name,
+        name: loggedName,
         origName: ex.name,
         bw: !!ex.bw,
         bwUsed: bw,
@@ -2074,16 +2257,21 @@
   }
 
   function renderRank() {
-    const { muscles, overallScore, overallTier } = computeMuscleRanks();
+    const { muscles, overallScore, overallTier, overallProvisional, solidMuscles } = computeMuscleRanks();
     const insp = muscles[selectedMuscle] || muscles.chest;
     const weak = Object.values(muscles).filter(m => m.score > 0).sort((a,b) => a.score - b.score).slice(0, 3);
+    const hasMachine = insp.lifts.some(l => l.implement === 'machine');
+    const needsMore = insp.provisional ? Math.max(0, 2 - insp.liftCount) : 0;
 
     return `
       <div class="col gap-12 fade-in">
         <section class="card" style="border-color:${overallTier.color}55;box-shadow:0 0 28px ${overallTier.glow}">
           <div class="between">
             <div>
-              <span class="sec-label">Overall Strength Rank</span>
+              <div class="row gap-6">
+                <span class="sec-label">Overall Strength Rank</span>
+                ${overallProvisional ? `<span class="badge badge-amber">Provisional</span>` : ''}
+              </div>
               <div style="font-size:24px;font-weight:900;color:${overallTier.color};margin-top:2px">${overallTier.name}</div>
               <div class="mono" style="font-size:12px;color:var(--muted)">Score ${overallScore} / 1000 &middot; ${overallTier.lp} LP</div>
             </div>
@@ -2092,6 +2280,11 @@
           <div style="height:8px;background:rgba(255,255,255,0.08);border-radius:99px;overflow:hidden;margin-top:10px">
             <div style="width:${overallTier.lp}%;height:100%;background:${overallTier.color};box-shadow:0 0 12px ${overallTier.color}"></div>
           </div>
+          ${overallProvisional ? `
+            <div style="font-size:10px;color:#fbbf24;margin-top:8px;line-height:1.4">
+              Provisional — you need 2+ exercises per muscle group for a solid overall rank. Currently ${solidMuscles} solid muscle(s).
+            </div>
+          ` : ''}
           <div class="between" style="margin-top:10px">
             <span style="font-size:11px;color:var(--muted)">Calibration Mode</span>
             <div class="row gap-4">
@@ -2116,15 +2309,34 @@
         <section class="card col gap-8" style="border-color:${insp.tier.color}55">
           <div class="between">
             <div>
-              <div style="font-size:15px;font-weight:900">${insp.label}</div>
+              <div class="row gap-6">
+                <div style="font-size:15px;font-weight:900">${insp.label}</div>
+                ${insp.provisional ? `<span class="badge badge-amber">Provisional</span>` : ''}
+              </div>
               <div class="mono" style="font-size:11px;color:${insp.tier.color};font-weight:800">${insp.tier.name} &middot; ${insp.score}/1000 (${insp.tier.lp} LP)</div>
             </div>
             <span class="badge badge-muted">Next: +${Math.max(5, insp.tier.max - insp.score + 1)} pts</span>
           </div>
+          ${insp.provisional ? `
+            <div class="card-inset" style="font-size:11px;color:#fbbf24;line-height:1.4;padding:8px 10px">
+              Provisional — log ${needsMore} more ${esc(insp.label.toLowerCase())} exercise${needsMore>1?'s':''} to lock in this rank. One lift isn't a rank; it's a snapshot of that lift.
+            </div>
+          ` : ''}
+          ${hasMachine ? `
+            <div class="card-inset" style="font-size:10px;color:var(--muted);line-height:1.4;padding:8px 10px">
+              ⚠ Machine stacks vary by gym (pulley ratios, cams, seat position). Standard mode is a rough guide for machine lifts — switch to <strong style="color:#22d3ee">Personal Baseline</strong> for accurate ranks.
+            </div>
+          ` : ''}
           ${insp.lifts.length ? insp.lifts.map(l => `
-            <div class="between card-inset" style="padding:8px 10px;font-size:12px">
-              <span style="font-weight:700">${esc(l.name)}${l.bw?' (BW+)':''}</span>
-              <span class="mono" style="color:#34d399;font-weight:800">e1RM ${fmtNum(l.e1rm)} kg</span>
+            <div class="card-inset" style="padding:8px 10px">
+              <div class="between" style="font-size:12px">
+                <span style="font-weight:700">${esc(l.name)}${l.bw?' (BW+)':''}</span>
+                <span class="mono" style="color:#34d399;font-weight:800">e1RM ${fmtNum(l.e1rm)} kg</span>
+              </div>
+              <div class="row gap-6" style="font-size:9px;color:var(--dim);margin-top:3px">
+                <span class="badge badge-muted" style="padding:2px 6px;font-size:8px">${esc(l.implement)}</span>
+                <span>benchmark ${fmtNum(l.benchmark)} kg e1RM @ 75kg BW</span>
+              </div>
             </div>
           `).join('') : `<div style="font-size:12px;color:var(--dim)">Log lifts targeting ${esc(insp.label)} to unlock rank.</div>`}
         </section>
@@ -2135,7 +2347,7 @@
             ${weak.map(w => `
               <div class="between" style="font-size:12px">
                 <span style="font-weight:700">${w.label}</span>
-                <span class="mono" style="color:${w.tier.color};font-weight:800">${w.tier.name} (${w.score})</span>
+                <span class="mono" style="color:${w.tier.color};font-weight:800">${w.tier.name} (${w.score})${w.provisional?' · P':''}</span>
               </div>
             `).join('')}
           </section>
@@ -2299,7 +2511,6 @@
     const totalPRs = state.sessions.reduce((s, x) => s + (x.prsHit || 0), 0);
     const avgVol = totalSessions ? Math.round(totalVol / totalSessions) : 0;
 
-    // Last 8 weeks of session counts
     const weeks = [];
     const now = new Date();
     const day = now.getDay();
@@ -2316,12 +2527,11 @@
     }
     const maxWeek = Math.max(1, ...weeks.map(w => w.count));
 
-    // Muscle frequency from session history
     const defs = buildExerciseDefs();
     const freq = {};
     Object.keys(MUSCLE_META).forEach(m => { freq[m] = 0; });
     state.sessions.forEach(s => s.exercises.forEach(e => {
-      const def = defs[(e.origName || e.name).toLowerCase()];
+      const def = defs[(e.name || e.origName || '').toLowerCase()];
       if (def?.muscles) def.muscles.forEach(m => { if (freq[m] !== undefined) freq[m]++; });
     }));
     const freqList = Object.entries(freq).filter(([,v]) => v > 0).sort((a,b) => b[1] - a[1]).slice(0, 6);
@@ -2388,7 +2598,7 @@
   }
 
   /*************************************************************************
-   * 17. VAULT MODAL (settings, sync, export, icons)
+   * 17. VAULT MODAL
    *************************************************************************/
   function openVaultModal() {
     const s = state.settings;
@@ -2453,7 +2663,7 @@
           <button class="btn btn-cyan btn-sm" onclick="generateIcons()">Generate Icons</button>
         </div>
 
-        <div style="text-align:center;font-size:10px;color:var(--dim)">ASCEND v2.2 &middot; schema v${state.version}</div>
+        <div style="text-align:center;font-size:10px;color:var(--dim)">ASCEND v2.3 &middot; schema v${state.version}</div>
       </div>
     `);
   }
@@ -2614,7 +2824,6 @@
   }
 
   function init() {
-    // SW
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js')
         .then(reg => { swRegistration = reg; })
@@ -2622,14 +2831,6 @@
       navigator.serviceWorker.ready.then(reg => { swRegistration = reg; }).catch(() => {});
     }
 
-    // Warn if running as a plain tab (iOS-specific)
-    const standalone = window.navigator.standalone === true ||
-      window.matchMedia('(display-mode: standalone)').matches;
-    if (!standalone && !state.installHintDismissed) {
-      // Hint card is rendered on Today tab; nothing else to do here.
-    }
-
-    // Unlock audio on first gesture
     const unlock = () => {
       getAudio().then(() => {
         document.removeEventListener('touchstart', unlock);
@@ -2639,7 +2840,6 @@
     document.addEventListener('touchstart', unlock, { once: true, passive: true });
     document.addEventListener('click', unlock, { once: true });
 
-    // Re-sync rest timer on return to foreground
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && restRunning) tickRestTimer();
     });
