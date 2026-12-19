@@ -1,0 +1,8 @@
+{
+  "name": "ASCEND",
+  "short_name": "ASCEND",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507"
+}
